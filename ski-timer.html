@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0e1a">
+<title>Stoper Narciarski</title>
+<style>
+/* ── RESET & VARS ─────────────────────────── */
+:root {
+  --bg:    #0a0e1a;
+  --bg2:   #0f1424;
+  --card:  #151e30;
+  --card2: #1c2840;
+  --line:  #243050;
+  --cyan:  #38bdf8;
+  --green: #34d399;
+  --red:   #f87171;
+  --amber: #fbbf24;
+  --text:  #e2e8f0;
+  --dim:   #64748b;
+  --dim2:  #334155;
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { height:100%; overflow:hidden; background:var(--bg); color:var(--text); }
+body { font-family: -apple-system, 'Segoe UI', sans-serif; }
+
+/* ── SCREENS ─────────────────────────────── */
+.scr {
+  position:absolute; inset:0;
+  display:flex; flex-direction:column; overflow-y:auto;
+  opacity:0; pointer-events:none; transition:opacity .2s;
+  -webkit-overflow-scrolling:touch;
+}
+.scr.on { opacity:1; pointer-events:all; }
+
+/* ════════════════════════════════
+   SETUP SCREEN
+════════════════════════════════ */
+#pg-setup {
+  align-items:center; justify-content:center;
+  gap:32px; padding:40px 24px;
+  background: radial-gradient(ellipse 100% 60% at 50% -5%, #1e3a6e30 0%, transparent 65%);
+}
+
+.logo-block { text-align:center; }
+.logo-main {
+  font-size:3.2rem; font-weight:800; letter-spacing:4px;
+  color:var(--cyan); line-height:1;
+  text-shadow:0 0 32px rgba(56,189,248,.25);
+}
+.logo-sub { color:var(--dim); font-size:.95rem; letter-spacing:3px; margin-top:8px; }
+
+.session-wrap {
+  width:100%; max-width:400px;
+  background:var(--card); border:1px solid var(--line);
+  border-radius:16px; padding:16px 18px;
+}
+.session-wrap label { font-size:.8rem; letter-spacing:2px; color:var(--dim); text-transform:uppercase; display:block; margin-bottom:8px; }
+.session-inp {
+  width:100%; background:var(--card2); border:1.5px solid var(--line);
+  color:var(--text); font-size:1.1rem; padding:12px 16px;
+  border-radius:10px; outline:none; -webkit-appearance:none;
+}
+.session-inp:focus { border-color:var(--cyan); }
+
+/* MODE CARDS */
+.mode-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; width:100%; max-width:400px; }
+
+.mode-card {
+  background:var(--card); border-radius:22px;
+  padding:32px 16px 28px; text-align:center;
+  cursor:pointer; user-select:none; -webkit-user-select:none;
+  border:2px solid var(--line);
+  /* critical for iOS tap */
+  -webkit-transform:translate3d(0,0,0);
+  transform:translate3d(0,0,0);
+  transition:transform .12s ease, border-color .12s ease;
+  /* make sure tap area is big */
+  min-height:160px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+}
+/* iOS active state */
+.mode-card:active { transform:translate3d(0,0,0) scale(.93) !important; }
+.mode-card.sc { border-color:rgba(52,211,153,.4); }
+.mode-card.fc { border-color:rgba(248,113,113,.4); }
+
+.card-icon { font-size:3.2rem; line-height:1; margin-bottom:10px; display:block; }
+.card-title {
+  font-size:2rem; font-weight:800; letter-spacing:3px; line-height:1;
+  margin-bottom:6px;
+}
+.sc .card-title { color:var(--green); }
+.fc .card-title { color:var(--red); }
+.card-sub { font-size:.85rem; color:var(--dim); }
+
+.hint { color:var(--dim); font-size:.85rem; line-height:1.8; text-align:center; max-width:280px; }
+.hint strong { color:var(--text); }
+.hint em { color:var(--cyan); font-style:normal; }
+
+/* ════════════════════════════════
+   TIMER SCREEN
+════════════════════════════════ */
+/* top bar */
+.topbar {
+  flex-shrink:0; display:flex; align-items:center;
+  height:58px; padding:0 18px; gap:14px;
+  background:var(--card); border-bottom:1px solid var(--line);
+}
+.topbar-back { font-size:1.5rem; cursor:pointer; color:var(--dim); padding:8px 4px; flex-shrink:0; }
+.topbar-title { flex:1; font-size:1.5rem; font-weight:800; letter-spacing:3px; }
+.mode-start { color:var(--green); }
+.mode-finish{ color:var(--red); }
+.topbar-ico  { font-size:1.4rem; cursor:pointer; padding:8px 4px; flex-shrink:0; opacity:.7; }
+
+/* racer bar */
+.racer-bar {
+  flex-shrink:0; display:flex; align-items:center;
+  padding:14px 18px; gap:14px;
+  background:var(--bg2); border-bottom:1px solid var(--line);
+}
+.racer-info { flex:1; }
+.racer-tag { font-size:.75rem; letter-spacing:2px; color:var(--dim); text-transform:uppercase; margin-bottom:4px; }
+.racer-num { font-size:2.4rem; font-weight:800; color:var(--cyan); line-height:1; }
+.racer-name-lbl { font-size:.95rem; color:var(--dim); margin-top:3px; min-height:1.2em; }
+.racer-ctls { display:flex; gap:10px; }
+.rctl {
+  width:44px; height:44px; border-radius:12px;
+  background:var(--card); border:1px solid var(--line);
+  color:var(--text); font-size:1.3rem; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+}
+.rctl:active { background:var(--card2); transform:scale(.88); }
+
+/* net banner */
+.net-bar {
+  flex-shrink:0; display:flex; align-items:center; gap:8px;
+  font-size:.85rem; color:var(--amber);
+  padding:0 18px; max-height:0; overflow:hidden;
+  transition:max-height .3s, padding .3s;
+  background:rgba(251,191,36,.07); border-bottom:1px solid transparent;
+}
+.net-bar.bad { max-height:42px; padding:10px 18px; border-bottom-color:rgba(251,191,36,.2); }
+.net-dot { width:8px; height:8px; border-radius:50%; background:currentColor; flex-shrink:0; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.15} }
+.net-bar.bad .net-dot { animation:blink 1.1s infinite; }
+
+/* clock */
+.clock-wrap {
+  flex:1; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; padding:24px 20px; gap:12px;
+}
+#clock {
+  font-size:clamp(3.6rem, 14vw, 6rem);
+  font-weight:700; font-variant-numeric:tabular-nums;
+  letter-spacing:-1px; line-height:1;
+  color:var(--text); transition:color .25s;
+  font-family: 'Courier New', monospace;
+}
+#clock.run  { color:var(--cyan); }
+#clock.done { color:var(--green); }
+#clock-lbl {
+  font-size:1rem; letter-spacing:5px; font-weight:600;
+  color:var(--dim); text-transform:uppercase; transition:color .25s;
+}
+#clock-lbl.run { color:var(--cyan); }
+
+/* last result strip */
+.last-strip {
+  flex-shrink:0; margin:0 18px 16px;
+  padding:14px 18px; background:var(--card);
+  border:1px solid var(--line); border-radius:16px;
+  display:none; align-items:center; gap:16px;
+}
+.last-strip.on { display:flex; }
+.ls-info { flex:1; }
+.ls-tag  { font-size:.75rem; letter-spacing:2px; color:var(--dim); text-transform:uppercase; }
+.ls-who  { font-size:1.1rem; font-weight:700; color:var(--cyan); margin-top:3px; }
+.ls-t    { font-size:2rem; font-weight:700; color:var(--green);
+           font-family:'Courier New',monospace; }
+
+/* action area */
+.act { flex-shrink:0; padding:0 18px 28px; display:flex; flex-direction:column; gap:12px; }
+
+.bigbtn {
+  width:100%; padding:30px 24px; border:none; border-radius:22px;
+  font-size:3rem; font-weight:800; letter-spacing:6px; text-transform:uppercase;
+  cursor:pointer; user-select:none; -webkit-user-select:none;
+  -webkit-transform:translate3d(0,0,0); transform:translate3d(0,0,0);
+  transition:transform .1s;
+}
+.bigbtn:active:not(:disabled) { transform:translate3d(0,0,0) scale(.96); }
+.bigbtn:disabled { opacity:.35; cursor:default; }
+.btn-go   { background:linear-gradient(150deg, #059669, #34d399); color:#001a10; }
+.btn-stop { background:linear-gradient(150deg, #dc2626, #f87171); color:#fff; }
+.btn-idle { background:var(--card2); color:var(--dim2); }
+
+@keyframes gpulse { 0%,100%{box-shadow:0 4px 20px rgba(52,211,153,.2)} 50%{box-shadow:0 4px 40px rgba(52,211,153,.45)} }
+@keyframes rpulse { 0%,100%{box-shadow:0 4px 20px rgba(248,113,113,.2)} 50%{box-shadow:0 4px 40px rgba(248,113,113,.45)} }
+.btn-go.pulse   { animation:gpulse 2.2s ease-in-out infinite; }
+.btn-stop.pulse { animation:rpulse 1.8s ease-in-out infinite; }
+
+.canbtn {
+  width:100%; padding:15px; border-radius:14px;
+  background:transparent; border:1.5px solid var(--line);
+  color:var(--dim); font-size:1rem; font-weight:600; letter-spacing:2px;
+  cursor:pointer; display:none;
+}
+.canbtn:active { background:var(--card); }
+
+/* ════════════════════════════════
+   RESULTS SCREEN
+════════════════════════════════ */
+.res-acts {
+  flex-shrink:0; display:flex; gap:10px;
+  padding:12px 16px; background:var(--bg2);
+  border-bottom:1px solid var(--line); overflow-x:auto;
+}
+.chip {
+  flex-shrink:0; padding:9px 18px; border-radius:50px;
+  background:var(--card); border:1px solid var(--line);
+  color:var(--text); font-size:.95rem; font-weight:600; cursor:pointer; white-space:nowrap;
+}
+.chip:active { background:var(--card2); }
+.chip.del { color:var(--red); border-color:rgba(248,113,113,.3); }
+
+/* best banner */
+.best {
+  flex-shrink:0; margin:16px 16px 6px;
+  padding:18px 20px; border-radius:18px;
+  background:linear-gradient(135deg,#0a1e0d,#0c2416);
+  border:1.5px solid rgba(52,211,153,.25);
+  display:none; align-items:center; gap:16px;
+}
+.best.on { display:flex; }
+.best-ico { font-size:2.4rem; flex-shrink:0; }
+.best-info .best-tag { font-size:.78rem; letter-spacing:2px; color:rgba(52,211,153,.7); text-transform:uppercase; }
+.best-info .best-who { font-size:1.15rem; font-weight:700; margin-top:2px; }
+.best-info .best-t   { font-size:1.9rem; font-weight:700; color:var(--green);
+                       font-family:'Courier New',monospace; margin-top:2px; }
+
+/* list */
+.rlist { flex:1; overflow-y:auto; padding:10px 16px 100px; -webkit-overflow-scrolling:touch; }
+
+.ri {
+  display:flex; align-items:center; gap:12px;
+  padding:16px 16px; background:var(--card);
+  border-radius:18px; margin-bottom:10px;
+  border:1.5px solid transparent;
+  animation:fadein .2s ease;
+}
+@keyframes fadein { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:none} }
+.ri.g1 { background:#0c1100; border-color:rgba(251,191,36,.3); }
+.ri.g2 { background:#0e1018; border-color:rgba(148,163,184,.2); }
+.ri.g3 { background:#0e1008; border-color:rgba(180,83,9,.2); }
+
+.ri-rank { width:42px; text-align:center; flex-shrink:0; font-size:1.8rem; line-height:1; }
+.ri.g1 .ri-rank { color:var(--amber); }
+.ri.g2 .ri-rank { color:#94a3b8; }
+.ri.g3 .ri-rank { color:#b45309; }
+
+.ri-data { flex:1; min-width:0; }
+.ri-name { font-size:1.2rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ri-meta { font-size:.85rem; color:var(--dim); margin-top:3px; }
+.ri-gap  { font-size:.9rem; margin-top:3px; color:var(--amber); }
+.ri.g1 .ri-gap { color:var(--amber); font-weight:700; }
+
+.ri-time { font-family:'Courier New',monospace; font-size:1.45rem; font-weight:700;
+           color:var(--cyan); flex-shrink:0; text-align:right; }
+.ri.g1 .ri-time { color:var(--amber); font-size:1.6rem; }
+
+.ri-del { background:none; border:none; font-size:1.1rem; cursor:pointer;
+          padding:8px; color:var(--dim2); flex-shrink:0; opacity:.5; }
+.ri-del:active { opacity:1; color:var(--red); }
+
+.empty { text-align:center; padding:70px 20px; color:var(--dim); }
+.empty .ei { font-size:4rem; display:block; margin-bottom:16px; }
+.empty p { font-size:1rem; letter-spacing:3px; }
+
+.pfab {
+  position:fixed; bottom:26px; right:18px;
+  background:linear-gradient(135deg, #2563eb, #38bdf8); color:#00162a;
+  font-size:1rem; font-weight:700; letter-spacing:2px;
+  padding:15px 26px; border-radius:50px; border:none; cursor:pointer;
+  box-shadow:0 4px 20px rgba(56,189,248,.35);
+  display:none; align-items:center; gap:8px; z-index:50;
+}
+.pfab:active { transform:scale(.95); }
+.pfab.on { display:flex; }
+
+/* ── MODAL ─────────────────────────────── */
+.modal-bg {
+  position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:200;
+  display:flex; align-items:flex-end; justify-content:center;
+  opacity:0; pointer-events:none; transition:opacity .2s;
+}
+.modal-bg.on { opacity:1; pointer-events:all; }
+.modal-box {
+  width:100%; max-width:500px; background:var(--card2);
+  border-radius:26px 26px 0 0; padding:28px 24px 44px;
+  transform:translateY(24px); transition:transform .2s;
+}
+.modal-bg.on .modal-box { transform:translateY(0); }
+.modal-box h3 { font-size:1.4rem; font-weight:700; letter-spacing:3px; color:var(--cyan); text-align:center; margin-bottom:18px; }
+.modal-box input {
+  width:100%; background:var(--card); border:1.5px solid var(--dim2);
+  color:var(--text); font-size:1.2rem; padding:15px 18px;
+  border-radius:14px; outline:none; margin-bottom:16px; -webkit-appearance:none;
+}
+.modal-box input:focus { border-color:var(--cyan); }
+.modal-row { display:flex; gap:12px; }
+.modal-row button {
+  flex:1; padding:16px; border-radius:14px; border:none;
+  font-size:1.15rem; font-weight:700; letter-spacing:2px; cursor:pointer;
+}
+.mok   { background:var(--green); color:#001a0a; }
+.mskip { background:var(--card); color:var(--dim); }
+
+/* ── TOAST ──────────────────────────────── */
+#toast {
+  position:fixed; bottom:36px; left:50%;
+  transform:translateX(-50%) translateY(70px);
+  background:var(--card2); color:var(--text);
+  padding:12px 26px; border-radius:50px;
+  font-size:.95rem; font-weight:600; letter-spacing:1px;
+  transition:transform .28s ease; z-index:9999;
+  white-space:nowrap; border:1px solid var(--line);
+}
+#toast.on { transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- ══════════════ SETUP ══════════════ -->
+<div id="pg-setup" class="scr on">
+  <div class="logo-block">
+    <div class="logo-main">⛷ SKI TIMER</div>
+    <div class="logo-sub">stoper narciarski</div>
+  </div>
+
+  <div class="session-wrap">
+    <label>Nazwa sesji / zawodów</label>
+    <input class="session-inp" id="sid" value="zawody2025" maxlength="30" autocorrect="off" autocapitalize="off">
+  </div>
+
+  <div class="mode-grid">
+    <div class="mode-card sc" id="card-start">
+      <span class="card-icon">🚦</span>
+      <div class="card-title">START</div>
+      <div class="card-sub">Bramka startowa</div>
+    </div>
+    <div class="mode-card fc" id="card-finish">
+      <span class="card-icon">🏁</span>
+      <div class="card-title">META</div>
+      <div class="card-sub">Bramka metowa</div>
+    </div>
+  </div>
+
+  <p class="hint">
+    Oba telefony muszą mieć <strong>internet</strong>.<br>
+    Wpisz tę samą <em>nazwę sesji</em> na obu telefonach.
+  </p>
+</div>
+
+<!-- ══════════════ TIMER ══════════════ -->
+<div id="pg-timer" class="scr">
+  <div class="topbar">
+    <span class="topbar-back" id="t-back">←</span>
+    <span class="topbar-title" id="t-title">START</span>
+    <span class="topbar-ico" id="t-res">📊</span>
+  </div>
+
+  <div class="racer-bar">
+    <div class="racer-info">
+      <div class="racer-tag">Zawodnik</div>
+      <div class="racer-num" id="r-num">1</div>
+      <div class="racer-name-lbl" id="r-name">—</div>
+    </div>
+    <div class="racer-ctls">
+      <button class="rctl" id="r-minus">−</button>
+      <button class="rctl" id="r-plus">+</button>
+      <button class="rctl" id="r-edit">✏️</button>
+    </div>
+  </div>
+
+  <div class="net-bar" id="net-bar">
+    <div class="net-dot"></div>
+    <span id="net-txt">Łączenie...</span>
+  </div>
+
+  <div class="clock-wrap">
+    <div id="clock">00:00.000</div>
+    <div id="clock-lbl">GOTOWY</div>
+  </div>
+
+  <div class="last-strip" id="last-strip">
+    <div class="ls-info">
+      <div class="ls-tag">Ostatni wynik</div>
+      <div class="ls-who" id="ls-who">—</div>
+    </div>
+    <div class="ls-t" id="ls-t">—</div>
+  </div>
+
+  <div class="act">
+    <button class="bigbtn btn-go pulse" id="mbtn">START</button>
+    <button class="canbtn" id="canbtn">✕  Anuluj bieg</button>
+  </div>
+</div>
+
+<!-- ══════════════ RESULTS ══════════════ -->
+<div id="pg-results" class="scr">
+  <div class="topbar">
+    <span class="topbar-back" id="res-back">←</span>
+    <span class="topbar-title" style="color:var(--cyan)">WYNIKI</span>
+    <span class="topbar-ico" id="res-ref">🔄</span>
+  </div>
+
+  <div class="res-acts">
+    <button class="chip" id="res-pdf">📄 PDF</button>
+    <button class="chip del" id="res-clr">🗑 Wyczyść</button>
+  </div>
+
+  <div class="best" id="best">
+    <span class="best-ico">🏆</span>
+    <div class="best-info">
+      <div class="best-tag">Najlepszy czas dnia</div>
+      <div class="best-who" id="best-who">—</div>
+      <div class="best-t"   id="best-t">—</div>
+    </div>
+  </div>
+
+  <div class="rlist" id="rlist">
+    <div class="empty"><span class="ei">🎿</span><p>BRAK WYNIKÓW</p></div>
+  </div>
+
+  <button class="pfab" id="pfab">📄 DRUKUJ PDF</button>
+</div>
+
+<!-- ══════════════ MODAL ══════════════ -->
+<div class="modal-bg" id="modal">
+  <div class="modal-box">
+    <h3>IMIĘ ZAWODNIKA</h3>
+    <input type="text" id="m-inp" placeholder="Np. Jan Kowalski" maxlength="30" autocorrect="off">
+    <div class="modal-row">
+      <button class="mskip" id="m-skip">POMIŃ</button>
+      <button class="mok"   id="m-ok">✓ OK</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// FIREBASE CONFIG
+// ═══════════════════════════════════════════════════
+const DB_URL = "https://stoper-narciarski-default-rtdb.europe-west1.firebasedatabase.app";
+// Nazwa ścieżki w bazie (zmieniaj aby rozdzielać zawody)
+let SID = "zawody2025";
+
+// ═══════════════════════════════════════════════════
+// FIREBASE REST API — bez żadnego SDK
+// ═══════════════════════════════════════════════════
+function dbPath() { return `${DB_URL}/ski/${SID}`; }
+
+async function dbGet() {
+  try {
+    const r = await fetch(dbPath() + ".json");
+    if (!r.ok) return null;
+    return await r.json();
+  } catch(e) { return null; }
+}
+
+async function dbSet(path, val) {
+  try {
+    await fetch(`${DB_URL}/ski/${SID}/${path}.json`, {
+      method: "PUT",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify(val)
+    });
+  } catch(e) {}
+}
+
+async function dbPatch(patch) {
+  try {
+    await fetch(dbPath() + ".json", {
+      method: "PATCH",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify(patch)
+    });
+  } catch(e) {}
+}
+
+async function dbDelete(path) {
+  try {
+    await fetch(`${DB_URL}/ski/${SID}/${path}.json`, { method:"DELETE" });
+  } catch(e) {}
+}
+
+// ═══════════════════════════════════════════════════
+// POLLING — sprawdzamy bazę co 300ms
+// ═══════════════════════════════════════════════════
+let pollId   = null;
+let lastHash = "";
+
+function startPoll() {
+  stopPoll();
+  pollId = setInterval(async () => {
+    const d = await dbGet();
+    if (!d) { setNet(false); return; }
+    setNet(true);
+    const h = JSON.stringify(d);
+    if (h === lastHash) return;
+    lastHash = h;
+    onRemoteChange(d);
+  }, 300);
+}
+
+function stopPoll() { if (pollId) { clearInterval(pollId); pollId = null; } }
+
+// ═══════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════
+let myMode  = null;
+let nameMap = {};        // id → imię, lokalny cache
+let tickId  = null;
+let localTs = null;
+let modalCb = null;
+let connected = true;
+
+let remote = {           // ostatni znany stan z bazy
+  running: false,
+  startTime: null,
+  nextId: 1,
+  currentRunId: null,
+  racers: {},
+  lastResult: null
+};
+
+function norm(d) {
+  return Object.assign({
+    running:false, startTime:null, nextId:1,
+    currentRunId:null, racers:{}, lastResult:null
+  }, d || {});
+}
+
+// ═══════════════════════════════════════════════════
+// REMOTE CHANGE HANDLER
+// ═══════════════════════════════════════════════════
+function onRemoteChange(raw) {
+  const was = remote.running;
+  remote = norm(raw);
+
+  if (!was && remote.running) {
+    // ktoś nacisnął START
+    localTs = remote.startTime;
+    soundStart();
+    startTick();
+  } else if (was && !remote.running) {
+    // ktoś nacisnął STOP lub anulował
+    stopTick();
+    if (remote.lastResult) {
+      soundFinish();
+      showLast(remote.lastResult);
+    } else {
+      resetClock();
+    }
+  } else if (remote.running && !tickId) {
+    // powrót połączenia w trakcie biegu
+    localTs = remote.startTime;
+    startTick();
+  }
+
+  refreshUI();
+}
+
+// ═══════════════════════════════════════════════════
+// CONNECTIVITY
+// ═══════════════════════════════════════════════════
+function setNet(ok) {
+  connected = ok;
+  const bar = document.getElementById("net-bar");
+  const txt = document.getElementById("net-txt");
+  if (ok) { bar.classList.remove("bad"); }
+  else    { bar.classList.add("bad"); txt.textContent = "Brak internetu..."; }
+}
+
+// ═══════════════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════════════
+function startTick() {
+  stopTick();
+  const c = document.getElementById("clock");
+  const l = document.getElementById("clock-lbl");
+  c.className = "run";
+  l.textContent = "BIEGNIE..."; l.className = "run";
+  tickId = setInterval(() => {
+    if (localTs) c.textContent = fmt(Date.now() - localTs);
+  }, 30);
+}
+function stopTick() { if (tickId) { clearInterval(tickId); tickId = null; } }
+function resetClock() {
+  document.getElementById("clock").textContent = "00:00.000";
+  document.getElementById("clock").className = "";
+  document.getElementById("clock-lbl").textContent = "GOTOWY";
+  document.getElementById("clock-lbl").className = "";
+}
+
+function fmt(ms) {
+  if (ms < 0) ms = 0;
+  const m = Math.floor(ms/60000);
+  const s = Math.floor(ms%60000/1000);
+  const c = ms%1000;
+  return `${p2(m)}:${p2(s)}.${p3(c)}`;
+}
+function p2(n){return String(n).padStart(2,"0")}
+function p3(n){return String(n).padStart(3,"0")}
+
+// ═══════════════════════════════════════════════════
+// SOUND — spokojne dźwięki
+// ═══════════════════════════════════════════════════
+let actx = null;
+function getAC() {
+  if (!actx) actx = new (window.AudioContext||window.webkitAudioContext)();
+  if (actx.state==="suspended") actx.resume();
+  return actx;
+}
+
+function tone(freq, startT, dur, vol, type="sine") {
+  const ctx = getAC();
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.connect(g); g.connect(ctx.destination);
+  o.type = type;
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(0, startT);
+  g.gain.linearRampToValueAtTime(vol, startT + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, startT + dur);
+  o.start(startT);
+  o.stop(startT + dur + 0.05);
+}
+
+function soundStart() {
+  // Dwa spokojne, miękkie tony (jak dzwonek)
+  try {
+    const ctx = getAC();
+    const t = ctx.currentTime;
+    tone(523, t,       0.6, 0.25, "sine"); // C5
+    tone(659, t + 0.5, 0.6, 0.25, "sine"); // E5
+  } catch(e) {}
+}
+
+function soundFinish() {
+  // Trzy spokojne tonyi opadające — sygnał ukończenia
+  try {
+    const ctx = getAC();
+    const t = ctx.currentTime;
+    tone(784, t,       0.5, 0.25, "sine"); // G5
+    tone(659, t + 0.4, 0.5, 0.25, "sine"); // E5
+    tone(523, t + 0.8, 0.8, 0.3,  "sine"); // C5 (długi)
+  } catch(e) {}
+}
+
+// ═══════════════════════════════════════════════════
+// SCREENS
+// ═══════════════════════════════════════════════════
+function show(id) {
+  document.querySelectorAll(".scr").forEach(s => s.classList.remove("on"));
+  document.getElementById(id).classList.add("on");
+}
+
+// ═══════════════════════════════════════════════════
+// SETUP → SELECT MODE
+// ═══════════════════════════════════════════════════
+function selectMode(mode) {
+  try { getAC(); } catch(e) {} // odblokuj audio
+
+  SID = document.getElementById("sid").value.trim() || "zawody2025";
+  myMode = mode;
+
+  const title = document.getElementById("t-title");
+  title.textContent = mode === "start" ? "🚦 START" : "🏁 META";
+  title.className   = "topbar-title " + (mode==="start" ? "mode-start" : "mode-finish");
+
+  show("pg-timer");
+
+  // wczytaj aktualny stan i startuj polling
+  dbGet().then(d => {
+    if (d) { lastHash = JSON.stringify(d); remote = norm(d); refreshUI(); }
+    startPoll();
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// UI REFRESH
+// ═══════════════════════════════════════════════════
+function refreshUI() {
+  document.getElementById("r-num").textContent  = remote.nextId;
+  document.getElementById("r-name").textContent = nameMap[remote.nextId] || "—";
+
+  const btn = document.getElementById("mbtn");
+  const can = document.getElementById("canbtn");
+  const rm  = document.getElementById("r-minus");
+  const rp  = document.getElementById("r-plus");
+
+  rm.disabled = remote.running;
+  rp.disabled = remote.running;
+
+  if (remote.running) {
+    can.style.display = "block";
+    if (myMode === "start") {
+      btn.textContent = "⏱ BIEGNIE...";
+      btn.className   = "bigbtn btn-idle";
+      btn.disabled    = true;
+    } else {
+      btn.textContent = "STOP";
+      btn.className   = "bigbtn btn-stop pulse";
+      btn.disabled    = false;
+    }
+    if (!tickId && localTs) startTick();
+  } else {
+    can.style.display = "none";
+    if (myMode === "start") {
+      btn.textContent = "START";
+      btn.className   = "bigbtn btn-go pulse";
+      btn.disabled    = false;
+    } else {
+      btn.textContent = "⏳ CZEKA...";
+      btn.className   = "bigbtn btn-idle";
+      btn.disabled    = true;
+    }
+  }
+}
+
+function showLast(r) {
+  document.getElementById("clock").textContent     = fmt(r.time);
+  document.getElementById("clock").className       = "done";
+  document.getElementById("clock-lbl").textContent = "UKOŃCZONY";
+  document.getElementById("clock-lbl").className   = "";
+  document.getElementById("ls-who").textContent    = `#${r.id} ${r.name}`;
+  document.getElementById("ls-t").textContent      = fmt(r.time);
+  document.getElementById("last-strip").classList.add("on");
+}
+
+// ═══════════════════════════════════════════════════
+// MAIN ACTION (START / STOP)
+// ═══════════════════════════════════════════════════
+async function mainAction() {
+  if (myMode === "start" && !remote.running) {
+    const def  = nameMap[remote.nextId] || `Zawodnik ${remote.nextId}`;
+    const name = await askName(def);
+    nameMap[remote.nextId] = name;
+    document.getElementById("r-name").textContent = name;
+
+    localTs = Date.now();
+    startTick(); // optimistic
+
+    const nowMs = Date.now();
+    await dbPatch({
+      running: true,
+      startTime: nowMs,
+      currentRunId: remote.nextId,
+      lastResult: null
+    });
+
+  } else if (myMode === "finish" && remote.running) {
+    const runId   = remote.currentRunId || remote.nextId;
+    const elapsed = Date.now() - (remote.startTime || localTs);
+    const name    = nameMap[runId] || `Zawodnik ${runId}`;
+    const racer   = {
+      id: runId, name, time: elapsed,
+      ts: new Date().toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit",second:"2-digit"})
+    };
+    stopTick();
+    soundFinish();
+    showLast(racer);
+
+    await dbPatch({
+      running: false, startTime: null, currentRunId: null,
+      lastResult: racer,
+      nextId: runId + 1
+    });
+    // zapisz wynik osobno
+    await dbSet(`racers/${Date.now()}`, racer);
+  }
+}
+
+async function cancelRun() {
+  stopTick();
+  await dbPatch({ running:false, startTime:null, currentRunId:null, lastResult:null });
+  resetClock();
+  document.getElementById("last-strip").classList.remove("on");
+}
+
+async function changeRacer(d) {
+  if (remote.running) { toast("Stoper aktywny!"); return; }
+  const n = Math.max(1, (remote.nextId||1) + d);
+  await dbPatch({ nextId: n });
+  remote.nextId = n;
+  document.getElementById("r-num").textContent  = n;
+  document.getElementById("r-name").textContent = nameMap[n] || "—";
+}
+
+function setRacerName() {
+  askName(nameMap[remote.nextId] || `Zawodnik ${remote.nextId}`).then(n => {
+    nameMap[remote.nextId] = n;
+    document.getElementById("r-name").textContent = n;
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// RESULTS
+// ═══════════════════════════════════════════════════
+function getSorted() {
+  return Object.values(remote.racers || {}).sort((a,b) => a.time - b.time);
+}
+
+function renderResults() {
+  const list = getSorted();
+  const el   = document.getElementById("rlist");
+  const fab  = document.getElementById("pfab");
+  const best = document.getElementById("best");
+
+  if (!list.length) {
+    el.innerHTML = '<div class="empty"><span class="ei">🎿</span><p>BRAK WYNIKÓW</p></div>';
+    best.classList.remove("on"); fab.classList.remove("on"); return;
+  }
+  fab.classList.add("on"); best.classList.add("on");
+  const b = list[0];
+  document.getElementById("best-who").textContent = `#${b.id}  ${b.name}`;
+  document.getElementById("best-t").textContent   = fmt(b.time);
+
+  const cls  = ["g1","g2","g3"];
+  const meds = ["🥇","🥈","🥉"];
+  el.innerHTML = list.map((r,i) => {
+    const gap = i===0 ? "LIDER" : "+" + fmt(r.time - b.time);
+    return `<div class="ri ${cls[i]||""}">
+      <div class="ri-rank">${meds[i]||(i+1)}</div>
+      <div class="ri-data">
+        <div class="ri-name">${r.name}</div>
+        <div class="ri-meta">Nr startowy: ${r.id}${r.ts ? "  •  " + r.ts : ""}</div>
+        <div class="ri-gap">${gap}</div>
+      </div>
+      <div class="ri-time">${fmt(r.time)}</div>
+      <button class="ri-del" onclick="delResult('${r.id}',${r.time})">✕</button>
+    </div>`;
+  }).join("");
+}
+
+async function delResult(id, time) {
+  if (!confirm("Usunąć ten wynik?")) return;
+  const d = await dbGet();
+  if (!d || !d.racers) return;
+  for (const [key, v] of Object.entries(d.racers)) {
+    if (String(v.id)===String(id) && v.time===time) {
+      await dbDelete(`racers/${key}`);
+      break;
+    }
+  }
+  const fresh = await dbGet();
+  if (fresh) { remote = norm(fresh); renderResults(); }
+}
+
+async function confirmClear() {
+  if (!confirm("Wyczyścić WSZYSTKIE wyniki?")) return;
+  await dbPatch({ racers:null, nextId:1, running:false,
+                  startTime:null, lastResult:null, currentRunId:null });
+  remote = norm(null);
+  renderResults();
+}
+
+// ═══════════════════════════════════════════════════
+// PDF
+// ═══════════════════════════════════════════════════
+function generatePDF() {
+  const list = getSorted();
+  if (!list.length) { toast("Brak wyników!"); return; }
+  const b    = list[0];
+  const date = new Date().toLocaleDateString("pl-PL",{year:"numeric",month:"long",day:"numeric"});
+  const meds = ["🥇","🥈","🥉"];
+  const rows = list.map((r,i) => {
+    const gap = i===0?"—":"+"+fmt(r.time-b.time);
+    const bg  = i===0?"#fffde6":i===1?"#f8f8f8":i===2?"#fff4e0":"#fff";
+    return `<tr style="background:${bg}">
+      <td>${meds[i]||(i+1)}</td><td>${r.id}</td><td>${r.name}</td>
+      <td style="text-align:right;font-family:monospace;font-weight:700">${fmt(r.time)}</td>
+      <td style="text-align:right">${gap}</td>
+      <td style="text-align:center">${r.ts||""}</td></tr>`;
+  }).join("");
+  const w = window.open("","_blank");
+  if (!w) { toast("Zezwól na wyskakujące okna!"); return; }
+  w.document.write(`<!DOCTYPE html><html lang="pl"><head><meta charset="UTF-8">
+<title>Wyniki — ${SID}</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Arial,sans-serif;padding:28px 36px;color:#111}
+.hdr{display:flex;justify-content:space-between;border-bottom:3px solid #1d4ed8;padding-bottom:12px;margin-bottom:18px}
+h1{font-size:1.8rem;font-weight:800;letter-spacing:3px;color:#1e3a8a}
+.sub{color:#64748b;font-size:.85rem;margin-top:4px}
+.meta{text-align:right;color:#64748b;font-size:.82rem;line-height:1.7}
+.best{background:linear-gradient(135deg,#fffbeb,#fef9c3);border:2px solid #fbbf24;border-radius:12px;padding:14px 20px;margin-bottom:16px;display:flex;align-items:center;gap:16px}
+.best .t{font-size:2rem}.best .bl{font-size:.72rem;letter-spacing:2px;color:#92400e;text-transform:uppercase}
+.best .bn{font-size:1.1rem;font-weight:700;margin:3px 0}.best .bt{font-family:monospace;font-size:1.8rem;font-weight:800;color:#b45309}
+table{width:100%;border-collapse:collapse;font-size:1rem}
+thead tr{background:#1d4ed8;color:#fff}
+th{padding:10px 12px;text-align:left;font-size:.8rem;letter-spacing:2px;text-transform:uppercase}
+td{padding:10px 12px;border-bottom:1px solid #e2e8f0;font-size:1rem}
+tr:nth-child(1) td{font-size:1.05rem}
+.foot{margin-top:18px;text-align:center;color:#94a3b8;font-size:.8rem}
+@media print{body{padding:14px}}
+</style></head><body>
+<div class="hdr">
+  <div><h1>⛷ STOPER NARCIARSKI</h1><p class="sub">Sesja: <strong>${SID}</strong></p></div>
+  <div class="meta">${date}<br>Liczba startów: <strong>${list.length}</strong></div>
+</div>
+<div class="best">
+  <span class="t">🏆</span>
+  <div><div class="bl">Najlepszy czas dnia</div><div class="bn">#${b.id} ${b.name}</div><div class="bt">${fmt(b.time)}</div></div>
+</div>
+<table>
+  <thead><tr><th>Poz.</th><th>Nr</th><th>Zawodnik</th><th style="text-align:right">Czas</th><th style="text-align:right">Strata</th><th style="text-align:center">Godz.</th></tr></thead>
+  <tbody>${rows}</tbody>
+</table>
+<div class="foot">Wygenerowano: ${new Date().toLocaleString("pl-PL")}</div>
+<script>window.onload=()=>{window.print()}<\/script>
+</body></html>`);
+  w.document.close();
+}
+
+// ═══════════════════════════════════════════════════
+// MODAL
+// ═══════════════════════════════════════════════════
+function askName(def) {
+  return new Promise(res => {
+    const inp = document.getElementById("m-inp");
+    inp.value = def;
+    document.getElementById("modal").classList.add("on");
+    setTimeout(() => { try { inp.focus(); inp.select(); } catch(e){} }, 150);
+    modalCb = res;
+  });
+}
+function closeModal(ok) {
+  const v = document.getElementById("m-inp").value.trim() || "Zawodnik";
+  document.getElementById("modal").classList.remove("on");
+  if (modalCb) { modalCb(v); modalCb = null; }
+}
+
+// ═══════════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════════
+let _tt;
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("on");
+  clearTimeout(_tt); _tt = setTimeout(() => el.classList.remove("on"), 2800);
+}
+
+// ═══════════════════════════════════════════════════
+// EVENT LISTENERS
+// ═══════════════════════════════════════════════════
+document.getElementById("card-start").addEventListener("click",  () => selectMode("start"));
+document.getElementById("card-finish").addEventListener("click", () => selectMode("finish"));
+// iOS: touchstart też potrzebny
+document.getElementById("card-start").addEventListener("touchend",  e => { e.preventDefault(); selectMode("start"); });
+document.getElementById("card-finish").addEventListener("touchend", e => { e.preventDefault(); selectMode("finish"); });
+
+document.getElementById("t-back").addEventListener("click", () => { stopPoll(); myMode=null; stopTick(); show("pg-setup"); });
+document.getElementById("t-res").addEventListener("click", () => { show("pg-results"); renderResults(); });
+
+document.getElementById("mbtn").addEventListener("click", mainAction);
+document.getElementById("canbtn").addEventListener("click", cancelRun);
+document.getElementById("r-minus").addEventListener("click", () => changeRacer(-1));
+document.getElementById("r-plus").addEventListener("click",  () => changeRacer(1));
+document.getElementById("r-edit").addEventListener("click",  setRacerName);
+
+document.getElementById("res-back").addEventListener("click", () => { show("pg-timer"); refreshUI(); });
+document.getElementById("res-ref").addEventListener("click",  () => { dbGet().then(d=>{ if(d){remote=norm(d);renderResults();} }); });
+document.getElementById("res-pdf").addEventListener("click",  generatePDF);
+document.getElementById("res-clr").addEventListener("click",  confirmClear);
+document.getElementById("pfab").addEventListener("click",     generatePDF);
+
+document.getElementById("m-ok").addEventListener("click",   () => closeModal(true));
+document.getElementById("m-skip").addEventListener("click",  () => closeModal(false));
+document.getElementById("m-inp").addEventListener("keydown", e => { if(e.key==="Enter") closeModal(true); });
+
+// Wake lock
+document.addEventListener("click", () => {
+  try { if ("wakeLock" in navigator) navigator.wakeLock.request("screen"); } catch(e){}
+}, { once:true });
+</script>
+</body>
+</html>
